@@ -151,11 +151,19 @@
   // 同じ相手・同じ乱数で、別のやり方（GROUPS のどれか）で戦ったら何点だったか
   function tryWay(P, g) { const h = []; for (let d = 0; d < DAYS; d++) h.push(step(P, h, MY[g](h.map((x) => ({ m: x.m, y: x.y }))))); return h.reduce((s, x) => s + x.a, 0); }
 
+  // part:hardPick:begin（shared-workflows の template/parts/data/hardPick.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function hardPick(date, pool, extra, n) { const ord = (a) => a.slice().sort((x, y) => seedOf("hard-order:" + x) - seedOf("hard-order:" + y)), p = ord(pool), e = ord(extra || []); while (p.length < 2 * n && e.length) p.push(e.shift()); const s = (Math.floor(Date.parse(date) / 864e5) * n) % p.length; return Array.from({ length: Math.min(n, p.length) }, (_, i) => p[(s + i) % p.length]); }
+  // part:hardPick:end
+  // 2026-12-24 から上級の相手は前の日と重ならないよう回して選ぶ（上級が前の日と同じ種類 37%）。8人から3人ずつ回す。今日のむずかしい1問は上級の3人のほかから選ぶ。過去の日の問題は変えない
+  const HARD_ROT_FROM = "2026-12-24";
+  const hardWin = (date) => hardPick(date, PERS.map((p) => p.id), [], 3);
   function dailyTags(date) {
     const R = rng(seedOf("day:" + date)), ps = pickN(R, PERS.map((p) => p.id), 5), lvs = [0, 0, 1, 1, 2];
+    if (date >= HARD_ROT_FROM) { const hw = hardWin(date); if (hw.includes(ps[4])) { const j = ps.findIndex((x, i) => i < 4 && !hw.includes(x)); [ps[4], ps[j]] = [ps[j], ps[4]]; } }
     return ps.map((pid, i) => `${pid}${lvs[i]}|${date}:d${i}`);
   }
   function hardTags(date) {
+    if (date >= HARD_ROT_FROM) return hardWin(date).map((pid, i) => `${pid}2|${date}:h${i}`);
     const dh = dailyTags(date)[4].split("|")[0].replace(/\d$/, ""), R = rng(seedOf("hard:" + date)), ps = pickN(R, PERS.map((p) => p.id).filter((x) => x !== dh), 3);
     return ps.map((pid, i) => `${pid}2|${date}:h${i}`);
   }

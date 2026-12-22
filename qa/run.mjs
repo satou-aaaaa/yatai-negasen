@@ -18,7 +18,7 @@ const check = (name, ok, detail = "") => results.push({ name, ok: !!ok, detail: 
 const firstClose = async (q) => { if (await q.locator("#howto[open]").count()) await q.click("#howto-ok"); if (await q.evaluate(() => !!(window.Core && Core.coach && Core.coach.active()))) { await q.evaluate(() => { Core.coach.leave(); scrollTo(0, 0); }); await q.waitForTimeout(100); } }; // はじめての練習の吹き出しをやめてホームへ（sync-template の migrateFirstQa が足した）
 const G = createRequire(import.meta.url)(path.join(root, "data.js"));
 
-const PINS = "allc0:1:71.80,rand0:3:67.21,tft1:4:38.5,zun1:4:21.63,alld2:0:8.56,pav2:4:54.19,allc2:4:93.18,tft2:0:69.72;tft0:1:32.89,allc0:0:46.35,rand1:1:18.60,zun1:2:60.9,tf2t2:3:40.53,pav2:3:44.31,allc2:2:18.42,tft2:3:3.40;grim0:0:14.52,tf2t0:2:81.83,zun1:2:68.31,tft1:4:52.80,allc2:4:57.32,zun2:0:11.56,grim2:2:64.41,alld2:4:6.79"; // 過去の日の屋台の印（変わったら過去の日の相手が変わっている。data.js を直したら作り直して PR に理由を書く）
+const PINS = "allc0:1:71.80,rand0:3:67.21,tft1:4:38.5,zun1:4:21.63,alld2:0:8.56,pav2:4:54.19,allc2:4:93.18,tft2:0:69.72;tft0:1:32.89,allc0:0:46.35,rand1:1:18.60,zun1:2:60.9,tf2t2:3:40.53,pav2:3:44.31,allc2:2:18.42,tft2:3:3.40;pav0:2:41.57,allc0:2:78.20,alld1:3:13.26,grim1:3:78.6,zun2:0:33.71,alld2:1:18.2,tft2:4:72.80,allc2:0:81.23"; // 過去の日の屋台の印（変わったら過去の日の相手が変わっている。data.js を直したら作り直して PR に理由を書く）
 // ---- 1. 問題の作り方（ブラウザを使わない）----
 // もうけ点の表は Axelrod の大会と同じ（ゲームとは別に書く）。K＝そのまま、C＝値下げ
 const PAYQ = { KK: 3, KC: 0, CK: 5, CC: 1 };
@@ -73,13 +73,14 @@ const nameOf = (n) => G.PERS.find((x) => x.name === n).id;
 }
 {
   // 今日の5軒・上級の組み方（3年分）
-  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "";
+  const bad = [], cover = new Set(); let sameAsPrev = 0, prev = "", prevHp = [];
   const d0 = Date.parse("2026-11-26");
   for (let i = 0; i < 365 * 3; i++) {
     const d = new Date(d0 + i * 864e5).toISOString().slice(0, 10), dl = G.dailyTags(d), hl = G.hardTags(d);
     const dk = dl.map((t) => t.split("|")[0]), hk = hl.map((t) => t.split("|")[0]), dp = dk.map((x) => x.slice(0, -1)), hp = hk.map((x) => x.slice(0, -1));
     if (dl.length !== 5 || new Set(dp).size !== 5 || dk.map((k) => G.BY[k].lv).join() !== "0,0,1,1,2") bad.push(d + " 今日");
-    if (hl.length !== 3 || new Set(hp).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hp.includes(dp[4])) bad.push(d + " 上級");
+    if (hl.length !== 3 || new Set(hp).size !== 3 || hk.some((k) => G.BY[k].lv !== 2) || hp.includes(dp[4]) || (d > "2026-12-24" && prevHp.some((k) => hp.includes(k)))) bad.push(d + " 上級");
+    prevHp = hp;
     if (JSON.stringify(dl) !== JSON.stringify(G.dailyTags(d))) bad.push(d + " 同じにならない");
     if (dk.join() === prev) sameAsPrev++; prev = dk.join();
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
@@ -87,8 +88,8 @@ const nameOf = (n) => G.PERS.find((x) => x.name === n).id;
   check("今日の5軒（やさしい2・ふつう2・むずかしい1、性格は重ねない）と上級（むずかしい3・今日のむずかしいと別の性格）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
   check("2か月のうちに24種類が全部出る・前の日と同じ組の日が少ない", cover.size === 24 && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 過去の日の屋台が変わらない（data.js を直したときの見張り）
-  const snap = ["2026-11-26", "2026-11-27", "2027-01-01"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${P.rr.slice(0, 2).map((x) => Math.floor(x * 100)).join(".")}`; }).join(",")).join(";");
-  check("過去の日（2026-11-26・11-27・2027-01-01）の5軒と上級3軒が作ったときのまま（性格・場面を足す・並べ替える・消すと変わる）", snap === PINS, snap);
+  const snap = ["2026-11-26", "2026-11-27", "2026-12-23"].map((d) => [...G.dailyTags(d), ...G.hardTags(d)].map((t) => { const P = G.make(t); return `${P.kind}:${P.v}:${P.rr.slice(0, 2).map((x) => Math.floor(x * 100)).join(".")}`; }).join(",")).join(";");
+  check("過去の日（2026-11-26・11-27・12-23）の5軒と上級3軒が作ったときのまま（性格・場面を足す・並べ替える・消すと変わる）", snap === PINS, snap);
 }
 
 // ---- 2. ファイルの中身 ----
